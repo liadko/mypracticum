@@ -9,14 +9,15 @@ export function MentorPageLink({
 }) {
   if (!mentorUserId)
     return (
-      <small className="block text-[10px] text-slate-400 mt-1">
+      <small className="block text-[10px] text-slate-400">
         ללא חשבון מדריך מקושר
       </small>
     );
   return (
     <a
       href={`/reports?tab=mentors&mentorId=${encodeURIComponent(mentorUserId)}`}
-      className="inline-flex items-center gap-1 mt-1 rounded border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 transition"
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 transition"
+      style={{ textDecoration: "none" }}
       onClick={(event) => {
         event.stopPropagation();
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)

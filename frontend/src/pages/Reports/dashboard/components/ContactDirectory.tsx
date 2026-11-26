@@ -145,17 +145,17 @@ export function ContactDirectory({
       sortable: true,
       render: (row) => (
         <div>
-          <strong className="block text-xs font-bold text-slate-900">
+          <strong
+            title={row.contact.name}
+            className="block truncate text-xs font-bold text-slate-900"
+          >
             {row.contact.name}
           </strong>
-          {type === "mentor" && (
-            <MentorPageLink
-              mentorUserId={row.mentorUserId}
-              onSelectMentor={onSelectMentor}
-            />
-          )}
           {row.contact.specialty && (
-            <small className="block text-slate-500">
+            <small
+              className="block truncate text-slate-500"
+              title={row.contact.specialty}
+            >
               {row.contact.specialty}
             </small>
           )}
@@ -168,10 +168,16 @@ export function ContactDirectory({
       sortable: true,
       render: (row) => (
         <div>
-          <span className="text-teal-800 text-xs font-semibold">
+          <span
+            title={`${row.student.firstName} ${row.student.lastName}`}
+            className="block truncate text-teal-800 text-xs font-semibold"
+          >
             {row.student.firstName} {row.student.lastName}
           </span>
-          <small className="block text-[10px] text-slate-500 mt-0.5">
+          <small
+            title={row.student.email}
+            className="block truncate text-[10px] text-slate-500 mt-0.5"
+          >
             {row.student.email}
           </small>
           {row.student.status === "frozen" && (
@@ -187,7 +193,7 @@ export function ContactDirectory({
       key: "class",
       header: "מחזור",
       render: (row) => (
-        <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded border border-slate-200 text-[11px] font-bold inline-block whitespace-nowrap">
+        <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded border border-slate-200 text-[11px] font-bold inline-block max-w-full truncate">
           {row.student.className || "לא צוין"}
         </span>
       ),
@@ -206,10 +212,16 @@ export function ContactDirectory({
             </span>
           ) : (
             <div>
-              <strong className="text-xs text-slate-800">
+              <strong
+                title={centerName(row)}
+                className="block truncate text-xs text-slate-800"
+              >
                 {centerName(row) || "לא הוגדרה מסגרת"}
               </strong>
-              <small className="block text-slate-500">
+              <small
+                title={row.contact.trainingCenter?.city}
+                className="block truncate text-slate-500"
+              >
                 {row.contact.trainingCenter?.city}
               </small>
             </div>
@@ -218,16 +230,25 @@ export function ContactDirectory({
       {
         key: "centerPerson",
         header: "איש קשר במרכז",
-        render: (row) =>
-          row.contact.clientInstitution === "trainingCenter"
-            ? row.contact.trainingCenter?.contactPerson || "—"
-            : "—",
+        render: (row) => (
+          <span
+            className="block truncate"
+            title={row.contact.trainingCenter?.contactPerson}
+          >
+            {row.contact.clientInstitution === "trainingCenter"
+              ? row.contact.trainingCenter?.contactPerson || "—"
+              : "—"}
+          </span>
+        ),
       },
       {
         key: "phone",
         header: "טלפון במרכז",
         render: (row) => (
-          <bdi>
+          <bdi
+            className="block truncate"
+            title={row.contact.trainingCenter?.contactPhone}
+          >
             {row.contact.clientInstitution === "trainingCenter"
               ? row.contact.trainingCenter?.contactPhone || "—"
               : "—"}
@@ -240,12 +261,20 @@ export function ContactDirectory({
       {
         key: "email",
         header: "דוא״ל",
-        render: (row) => <bdi>{row.contact.email || "—"}</bdi>,
+        render: (row) => (
+          <bdi className="block truncate" title={row.contact.email}>
+            {row.contact.email || "—"}
+          </bdi>
+        ),
       },
       {
         key: "phone",
         header: "טלפון",
-        render: (row) => <bdi>{row.contact.phone || "—"}</bdi>,
+        render: (row) => (
+          <bdi className="block truncate" title={row.contact.phone}>
+            {row.contact.phone || "—"}
+          </bdi>
+        ),
       },
     );
   columns.push({
@@ -295,6 +324,40 @@ export function ContactDirectory({
         )}
       </div>
     ),
+  });
+  if (type === "mentor")
+    columns.push({
+      key: "mentorPage",
+      header: "עמוד מדריך",
+      align: "left",
+      width: "160px",
+      render: (row) => (
+        <MentorPageLink
+          mentorUserId={row.mentorUserId}
+          onSelectMentor={onSelectMentor}
+        />
+      ),
+    });
+  const columnWidths: Record<string, string> =
+    type === "client"
+      ? {
+          student: "18%",
+          class: "13%",
+          center: "20%",
+          centerPerson: "14%",
+          phone: "12%",
+          hours: "120px",
+        }
+      : {
+          student: "18%",
+          class: "13%",
+          email: "18%",
+          phone: "11%",
+          hours: "130px",
+          mentorPage: "150px",
+        };
+  columns.forEach((column) => {
+    column.width = columnWidths[column.key];
   });
   const clear = () => {
     setQuery("");
@@ -461,6 +524,8 @@ export function ContactDirectory({
       totalPages={totalPages}
       onPageChange={setPage}
       columns={columns}
+      fixedLayout
+      minTableWidth="960px"
       sortBy={sortBy || "student"}
       sortDirection={sortDirection}
       onSort={(field) => {
