@@ -32,7 +32,7 @@ func TestContactDirectoryFiltersAndHours(t *testing.T) {
 	}
 	center := createContact(t, domain.Contact{UserID: owner, Type: domain.ClientContact, Name: "א.ב", ClientInstitution: strptr("trainingCenter"), TrainingCenter: &domain.TrainingCenterDetails{Name: "אנוש", City: "אשדוד", ContactPerson: "נועה", ContactPhone: strptr("0501234567")}})
 	clinic := createContact(t, clientContact(owner, "אנוש פרטי", "privateClinic"))
-	mentor := createContact(t, mentorContact(owner, "מדריך", "m@x.co", nil))
+	mentor := createContact(t, mentorContact(owner, "מדריך", "m@x.co", &nonStudent))
 	createContact(t, domain.Contact{UserID: owner, Type: domain.TherapistContact, Name: "מטפל", Phone: strptr("050")})
 	legacy := createContact(t, domain.Contact{UserID: other, Type: domain.ClientContact, Name: "ישן", ClientInstitution: strptr("trainingCenter"), ClientTrainingCenterInfo: strptr("אנוש, חיפה")})
 	createContact(t, domain.Contact{UserID: frozen, Type: domain.ClientContact, Name: "קפוא", ClientInstitution: strptr("trainingCenter"), TrainingCenter: &domain.TrainingCenterDetails{Name: "אנוש"}})
@@ -91,7 +91,7 @@ func TestContactDirectoryFiltersAndHours(t *testing.T) {
 	q = base
 	q.ContactIDs = []string{mentor.ID.String()}
 	rows = check(q, 1)
-	if rows[0].Contact.PendingHours != 1 {
+	if rows[0].Contact.PendingHours != 1 || rows[0].MentorUserID == nil || *rows[0].MentorUserID != nonStudent {
 		t.Fatal("mentor pending count")
 	}
 	q = base
@@ -132,6 +132,8 @@ func TestContactsHTTPValidationAndRoles(t *testing.T) {
 	resetDB(t)
 	id := seedUser(t, "s@x.co", "student", nil)
 	createContact(t, domain.Contact{UserID: id, Type: domain.ClientContact, Name: "א.ב", ClientInstitution: strptr("trainingCenter"), TrainingCenter: &domain.TrainingCenterDetails{Name: "אנוש", City: "חיפה", ContactPerson: "נועה"}})
+	linkedMentor := seedUser(t, "linked@x.co", "mentor", nil)
+	createContact(t, mentorContact(id, "מדריך מקושר", "linked@x.co", &linkedMentor))
 	gin.SetMode(gin.TestMode)
 	for _, role := range []string{"admin", "analyst", "student", "mentor"} {
 		r := gin.New()
@@ -170,6 +172,11 @@ func TestContactsHTTPValidationAndRoles(t *testing.T) {
 		}
 		if page.Total != 1 || page.Contacts[0].Contact.TrainingCenter.City != "חיפה" || page.Contacts[0].Student.ID != id {
 			t.Fatalf("bad response %+v", page)
+		}
+		mentorResponse := request("?type=mentor")
+		var mentorPage reporthandler.ContactDirectoryResponse
+		if err := json.Unmarshal(mentorResponse.Body.Bytes(), &mentorPage); err != nil || mentorResponse.Code != 200 || len(mentorPage.Contacts) != 1 || mentorPage.Contacts[0].MentorUserID == nil || *mentorPage.Contacts[0].MentorUserID != linkedMentor {
+			t.Fatalf("mentor link missing: %s", mentorResponse.Body.String())
 		}
 		for _, query := range []string{"?page=0", "?limit=1001", "?limit=bad", "?type=bad", "?institution=bad", "?sortBy=name%3BDROP", "?sortDirection=bad", "?status=bad", "?studentIds=bad", "?contactIds=bad", "?signatureMissingOnly=bad", "?overPrivateClinicCap=bad"} {
 			if w := request(query); w.Code != 400 {

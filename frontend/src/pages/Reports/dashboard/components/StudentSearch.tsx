@@ -11,9 +11,10 @@ import type { ContactDirectoryOptions } from '../services/contactApi';
 
 interface StudentSearchProps {
   onSelectStudent: (studentId: string) => void;
+  onSelectMentor: (mentorId: string) => void;
 }
 
-export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent }) => {
+export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent, onSelectMentor }) => {
   const [directoryView, setDirectoryView] = useState<StudentDirectoryView>(() => {
     const view = new URLSearchParams(window.location.search).get('studentView');
     return view === 'client' || view === 'mentor' || view === 'therapist' ? view : 'students';
@@ -411,7 +412,7 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
   };
   return (<>
     <StudentDirectoryTabs value={directoryView} onChange={changeView} />
-    {directoryView !== 'students' ? <ContactDirectory key={directoryView} type={directoryView} classes={availableClasses} initialCenter={centerFilter} onSelectStudent={onSelectStudent} onShowStudents={showCenterStudents} /> : <PaginatedDirectory<StudentSummary>
+    {directoryView !== 'students' ? <ContactDirectory key={directoryView} type={directoryView} classes={availableClasses} initialCenter={centerFilter} onSelectStudent={onSelectStudent} onSelectMentor={onSelectMentor} onShowStudents={showCenterStudents} /> : <PaginatedDirectory<StudentSummary>
       title="תלמידים"
       subtitle="איתור, סינון וסריקה של שעות הדיווחי קליניים עבור תלמידי הפרקטיקום"
       icon={<Users className="w-5 h-5 text-teal-700" />}

@@ -1,5 +1,7 @@
 package domain
 
+import "github.com/google/uuid"
+
 // StudentReportFilter is evaluated in SQL, including when exporting contacts.
 type StudentReportFilter struct {
 	TrainingCenter       string
@@ -26,8 +28,9 @@ type ContactDirectoryQuery struct {
 }
 
 type ContactDirectoryRow struct {
-	Student StudentSummary
-	Contact ReportContact
+	MentorUserID *uuid.UUID
+	Student      StudentSummary
+	Contact      ReportContact
 }
 
 type ContactDirectoryPage struct {

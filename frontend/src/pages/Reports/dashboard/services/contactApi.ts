@@ -41,6 +41,7 @@ export interface DirectoryContact {
   pendingHours: number;
 }
 export interface ContactRow {
+  mentorUserId?: string;
   student: StudentSummary;
   contact: DirectoryContact;
 }
@@ -53,6 +54,7 @@ export interface ContactPage {
 }
 interface ContactPageDTO extends Omit<ContactPage, "contacts"> {
   contacts: {
+    mentorUserId?: string;
     student: Pick<
       StudentSummary,
       "id" | "firstName" | "lastName" | "email" | "taz" | "status"
@@ -91,6 +93,7 @@ export async function searchContacts(
     ...data,
     contacts: data.contacts.map((row) => ({
       student: normalizeStudentSummary(row.student),
+      mentorUserId: row.mentorUserId,
       contact: row.contact,
     })),
   };

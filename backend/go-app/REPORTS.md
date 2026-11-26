@@ -19,7 +19,8 @@ Parameters:
 - `studentIds`, `contactIds`: comma-separated UUIDs, maximum 1000 IDs per parameter.
 - `sortBy`: `student` (default), `name`, `center`, `hours`; `sortDirection`: `asc` or `desc`.
 
-Response: `{ contacts: [{ student, contact }], total, page, limit, totalPages }`.
+Response: `{ contacts: [{ student, contact, mentorUserId? }], total, page, limit, totalPages }`.
+`mentorUserId` identifies the linked registered mentor account, when present.
 Each contact includes structured training-center details and submitted hour counts.
 Manual entries have no contact association and are not included in these counts.
 

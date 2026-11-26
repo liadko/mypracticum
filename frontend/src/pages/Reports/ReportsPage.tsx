@@ -66,7 +66,7 @@ export default function ReportsPage() {
     <div className="reports-root h-screen overflow-hidden bg-slate-50 text-slate-900 font-sans flex flex-col dir-rtl">
       <Header activeTab={activeTab} onTabChange={(tab) => showList(tab as Tab)} currentView={view} onNavigateList={() => showList()} onExit={exitToApplication} />
       <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        {activeTab === 'students' && (view === 'list' || !studentId ? <StudentSearch onSelectStudent={selectStudent} /> : <StudentDetails studentId={studentId} onBack={() => showList('students')} />)}
+        {activeTab === 'students' && (view === 'list' || !studentId ? <StudentSearch onSelectStudent={selectStudent} onSelectMentor={selectMentor} /> : <StudentDetails studentId={studentId} onBack={() => showList('students')} />)}
         {activeTab === 'mentors' && (view === 'list' || !mentorId ? <MentorSearch onSelectMentor={selectMentor} /> : <MentorDetails mentorId={mentorId} onBack={() => showList('mentors')} onSelectStudent={selectStudent} />)}
       </main>
     </div>

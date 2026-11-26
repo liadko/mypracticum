@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Users, Snowflake, Clock } from "lucide-react";
+import { Users, Snowflake, Clock, Filter } from "lucide-react";
 import { PaginatedDirectory, type ColumnDef } from "./PaginatedDirectory";
+import { MentorPageLink } from "./MentorPageLink";
 import { DashboardExport } from "./DashboardExport";
 import {
   searchContacts,
@@ -49,12 +50,14 @@ export function ContactDirectory({
   classes,
   initialCenter = "",
   onSelectStudent,
+  onSelectMentor,
   onShowStudents,
 }: {
   type: Exclude<StudentDirectoryView, "students">;
   classes: string[];
   initialCenter?: string;
   onSelectStudent: (id: string) => void;
+  onSelectMentor: (id: string) => void;
   onShowStudents: (options: ContactDirectoryOptions) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -145,6 +148,12 @@ export function ContactDirectory({
           <strong className="block text-xs font-bold text-slate-900">
             {row.contact.name}
           </strong>
+          {type === "mentor" && (
+            <MentorPageLink
+              mentorUserId={row.mentorUserId}
+              onSelectMentor={onSelectMentor}
+            />
+          )}
           {row.contact.specialty && (
             <small className="block text-slate-500">
               {row.contact.specialty}
@@ -297,81 +306,108 @@ export function ContactDirectory({
     setSortBy("student");
     setSortDirection("asc");
   };
+  const filterTag = (selected: boolean) =>
+    `px-2.5 py-1 rounded transition border font-medium text-xs ${selected ? "bg-teal-800 text-white border-teal-800" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"}`;
+  const frozenSwitch = (
+    <label className="flex items-center gap-2 text-sm text-slate-700 font-medium cursor-pointer select-none">
+      <span>הצגת תלמידים בהקפאה</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={status !== "active"}
+        onClick={() => {
+          setStatus(status === "active" ? "all" : "active");
+          setPage(1);
+        }}
+        className={`reports-switch ${status !== "active" ? "reports-switch--on" : ""}`}
+      >
+        <span className="reports-switch__thumb" />
+      </button>
+    </label>
+  );
   const filters = (
-    <div className="contact-directory-filters">
-      <label>
-        מחזור
-        <select
-          aria-label="מחזור אנשי הקשר"
-          value={className}
-          onChange={(e) => {
-            setClassName(e.target.value);
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="text-slate-500 font-medium flex items-center gap-1 ml-1">
+        <Filter size={14} className="text-slate-400" />
+        מחזור:
+      </span>
+      {["all", ...classes].map((name) => (
+        <button
+          type="button"
+          key={name}
+          aria-pressed={className === name}
+          className={filterTag(className === name)}
+          onClick={() => {
+            setClassName(name);
             setPage(1);
           }}
         >
-          <option value="all">כל המחזורים</option>
-          {classes.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        מצב התלמידים
-        <select
-          aria-label="מצב תלמידים ברשימת אנשי הקשר"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as ContactDirectoryOptions["status"]);
-            setPage(1);
-          }}
-        >
-          <option value="active">פעילים בלבד</option>
-          <option value="all">כולל תלמידים בהקפאה</option>
-          <option value="frozen">בהקפאה בלבד</option>
-        </select>
-      </label>
+          {name === "all" ? "כל המחזורים" : name}
+        </button>
+      ))}
+      <button
+        type="button"
+        aria-pressed={status === "frozen"}
+        className={`px-2.5 py-1 rounded transition border font-medium flex items-center gap-1.5 ${status === "frozen" ? "bg-sky-100 text-sky-900 border-sky-300 font-bold" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"}`}
+        onClick={() => {
+          setStatus(status === "frozen" ? "all" : "frozen");
+          setPage(1);
+        }}
+      >
+        <Snowflake
+          size={14}
+          className={status === "frozen" ? "text-sky-700" : "text-slate-400"}
+        />
+        בהקפאה בלבד
+      </button>
       {type === "client" && (
         <>
-          <label>
-            מסגרת
-            <select
-              aria-label="מסגרת הטיפול"
-              value={institution}
-              onChange={(e) => {
-                const value = e.target
-                  .value as ContactDirectoryOptions["institution"];
+          <span className="text-slate-500 font-medium mr-2">מסגרת:</span>
+          {(
+            [
+              ["all", "כל המסגרות"],
+              ["trainingCenter", "מרכזי הכשרה"],
+              ["privateClinic", "קליניקה פרטית"],
+            ] as const
+          ).map(([value, title]) => (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={institution === value}
+              className={filterTag(institution === value)}
+              onClick={() => {
                 setInstitution(value);
                 if (value === "privateClinic") setCenter("");
                 setPage(1);
               }}
             >
-              <option value="all">כל המסגרות</option>
-              <option value="trainingCenter">מרכזי הכשרה</option>
-              <option value="privateClinic">קליניקה פרטית</option>
-            </select>
-          </label>
-          <label>
-            מרכז הכשרה
-            <input
-              aria-label="חיפוש מרכז הכשרה"
-              type="search"
-              placeholder="שם המרכז, למשל אנוש"
-              disabled={institution === "privateClinic"}
-              value={center}
-              onChange={(e) => {
-                setCenter(e.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
-          <button
-            type="button"
-            className="contact-directory-show-students"
-            disabled={!center.trim()}
-            onClick={() => onShowStudents(options)}
-          >
-            תלמידים במרכז זה
-          </button>
+              {title}
+            </button>
+          ))}
+          <div className="contact-directory-filters w-full border-t border-slate-100 mt-1 pt-2">
+            <label>
+              מרכז הכשרה
+              <input
+                aria-label="חיפוש מרכז הכשרה"
+                type="search"
+                placeholder="שם המרכז, למשל אנוש"
+                disabled={institution === "privateClinic"}
+                value={center}
+                onChange={(e) => {
+                  setCenter(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="contact-directory-show-students"
+              disabled={!center.trim()}
+              onClick={() => onShowStudents(options)}
+            >
+              תלמידים במרכז זה
+            </button>
+          </div>
         </>
       )}
     </div>
@@ -403,11 +439,14 @@ export function ContactDirectory({
       searchPlaceholder="חיפוש איש קשר או תלמיד לפי שם, דוא״ל או תעודת זהות"
       extraFilters={filters}
       headerActions={
-        <DashboardExport
-          contacts={{ options, visible: rows, total, page }}
-          disabled={loading || !!error}
-          filterDescription={filterDescription}
-        />
+        <div className="flex items-center flex-wrap gap-4">
+          {frozenSwitch}
+          <DashboardExport
+            contacts={{ options, visible: rows, total, page }}
+            disabled={loading || !!error}
+            filterDescription={filterDescription}
+          />
+        </div>
       }
       isFiltered={
         !!center ||

@@ -495,3 +495,60 @@ test("contact view export menu preserves contact scope and defaults to all pages
   assert.ok(!html.includes('value="students"'));
   assert.ok(html.includes('value="all"'));
 });
+
+test("bulk contact API preserves the linked mentor account ID", async () => {
+  const row = {
+    ...contactRow(1, "mentor"),
+    mentorUserId: "registered-mentor-id",
+  };
+  const calls = mockFetch([], [row]);
+  const { searchContacts } = require(path.join(services, "contactApi.ts"));
+  const result = await searchContacts({ type: "mentor" });
+  assert.equal(result.contacts[0].mentorUserId, "registered-mentor-id");
+  assert.equal(calls.length, 1);
+});
+test("mentor page link targets the registered account and leaves modified clicks to the browser", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { MentorPageLink } = require(
+    path.join(
+      __dirname,
+      "../src/pages/Reports/dashboard/components/MentorPageLink.tsx",
+    ),
+  );
+  let selected,
+    stopped = 0,
+    prevented = 0;
+  const props = {
+    mentorUserId: "registered-mentor-id",
+    onSelectMentor: (id) => (selected = id),
+  };
+  const link = MentorPageLink(props);
+  assert.equal(
+    link.props.href,
+    "/reports?tab=mentors&mentorId=registered-mentor-id",
+  );
+  link.props.onClick({
+    stopPropagation: () => stopped++,
+    preventDefault: () => prevented++,
+  });
+  assert.equal(selected, "registered-mentor-id");
+  assert.equal(stopped, 1);
+  assert.equal(prevented, 1);
+  selected = undefined;
+  link.props.onClick({
+    ctrlKey: true,
+    stopPropagation: () => stopped++,
+    preventDefault: () => prevented++,
+  });
+  assert.equal(selected, undefined);
+  assert.equal(stopped, 2);
+  assert.equal(prevented, 1);
+  const html = renderToStaticMarkup(
+    React.createElement(MentorPageLink, {
+      onSelectMentor: props.onSelectMentor,
+    }),
+  );
+  assert.ok(html.includes("ללא חשבון מדריך מקושר"));
+  assert.ok(!html.includes("href="));
+});

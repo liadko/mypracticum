@@ -19,7 +19,7 @@ const directoryCTE = `WITH hours AS (
  SELECT h.user_id, sum(h.total) AS total FROM hours h JOIN contacts pc ON pc.id = h.contact_id AND pc.user_id = h.user_id
  WHERE pc.type = 'client' AND pc.metadata->>'clientInstitution' = 'privateClinic' GROUP BY h.user_id
 ), matching AS (
- SELECT c.id, c.type, c.name, c.metadata,
+ SELECT c.id, c.type, c.name, c.metadata, c.mentor_user_id,
         u.id AS student_id, u.first_name, u.last_name, u.email, COALESCE(u.taz,'') AS taz,
         COALESCE(cl.name,'') AS class_name, u.status,
         COALESCE(NULLIF(btrim(c.metadata#>>'{trainingCenter,name}'),''), c.metadata->>'clientTrainingCenterInfo','') AS center_name,
@@ -55,7 +55,7 @@ func (r *PostgresReportRepo) SearchContactDirectory(ctx context.Context, query d
 		return nil, 0, fmt.Errorf("count report contacts: %w", err)
 	}
 	args = append(args, query.Limit, (query.Page-1)*query.Limit)
-	rows, err := r.db.QueryContext(ctx, directoryCTE+`SELECT id,type,name,metadata,student_id,first_name,last_name,email,taz,class_name,status,hours,approved,pending FROM matching ORDER BY `+sort+` `+strings.ToUpper(query.SortDirection)+`, student_id, id LIMIT $13 OFFSET $14`, args...)
+	rows, err := r.db.QueryContext(ctx, directoryCTE+`SELECT id,type,name,metadata,mentor_user_id,student_id,first_name,last_name,email,taz,class_name,status,hours,approved,pending FROM matching ORDER BY `+sort+` `+strings.ToUpper(query.SortDirection)+`, student_id, id LIMIT $13 OFFSET $14`, args...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("search report contacts: %w", err)
 	}
@@ -64,7 +64,7 @@ func (r *PostgresReportRepo) SearchContactDirectory(ctx context.Context, query d
 	for rows.Next() {
 		var row domain.ContactDirectoryRow
 		var metadata []byte
-		if err := rows.Scan(&row.Contact.ID, &row.Contact.Type, &row.Contact.Name, &metadata, &row.Student.ID, &row.Student.FirstName, &row.Student.LastName, &row.Student.Email, &row.Student.Taz, &row.Student.Class, &row.Student.Status, &row.Contact.Hours, &row.Contact.ApprovedHours, &row.Contact.PendingHours); err != nil {
+		if err := rows.Scan(&row.Contact.ID, &row.Contact.Type, &row.Contact.Name, &metadata, &row.MentorUserID, &row.Student.ID, &row.Student.FirstName, &row.Student.LastName, &row.Student.Email, &row.Student.Taz, &row.Student.Class, &row.Student.Status, &row.Contact.Hours, &row.Contact.ApprovedHours, &row.Contact.PendingHours); err != nil {
 			return nil, 0, err
 		}
 		var details contactMetadata
