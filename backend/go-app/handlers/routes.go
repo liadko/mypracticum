@@ -62,6 +62,7 @@ func RegisterProtected(r *gin.Engine, entryH *entryPkg.EntryHandler, contactH *c
 	reports := prot.Group("/reports")
 	reports.Use(middleware.RequireAnyRole("admin", "analyst"))
 	reports.GET("/classes", reportH.ListClasses)
+	reports.GET("/contacts", reportH.ListContacts)
 	reports.GET("/mentors", reportH.ListMentors)
 	reports.GET("/mentors/:mentorId", reportH.GetMentor)
 	reports.GET("/students", reportH.ListStudents)

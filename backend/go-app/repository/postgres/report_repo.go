@@ -21,7 +21,7 @@ func NewPostgresReportRepo(db *sql.DB) repository.ReportRepo {
 	return &PostgresReportRepo{db: db}
 }
 
-func (r *PostgresReportRepo) SearchStudentSummaries(
+func (r *PostgresReportRepo) SearchFilteredStudentSummaries(
 	ctx context.Context,
 	query string,
 	classFilter string,
@@ -29,6 +29,7 @@ func (r *PostgresReportRepo) SearchStudentSummaries(
 	sortDirection string,
 	statusFilter domain.StudentStatusFilter,
 	overPrivateClinicCap bool,
+	filters domain.StudentReportFilter,
 	limit int,
 	offset int,
 ) ([]domain.StudentSummary, int64, error) {
@@ -45,7 +46,7 @@ func (r *PostgresReportRepo) SearchStudentSummaries(
 	if sortBy == "name" {
 		nameLanguageOrder = "CASE WHEN concat_ws(' ', s.first_name, s.last_name) ~ '[א-ת]' THEN 0 ELSE 1 END ASC,"
 	}
-	const countQ = `
+	countQ := `
 SELECT COUNT(*)
   FROM users u
   LEFT JOIN classes cl ON cl.id = u.class_id
@@ -59,10 +60,10 @@ SELECT COUNT(*)
 	AND ($3::text = 'all' OR u.status = $3::text)
 	AND (NOT $4::boolean OR (SELECT count(*) FROM entries pe JOIN contacts pc ON pc.id = pe.contact_id
              WHERE pe.user_id = u.id AND pc.type = 'client' AND pc.metadata->>'clientInstitution' = 'privateClinic') > COALESCE(cl.private_clinic_cap, 160))
-`
+` + studentExtraWhere("$5", "$6")
 
 	var total int64
-	if err := r.db.QueryRowContext(ctx, countQ, strings.TrimSpace(query), strings.TrimSpace(classFilter), string(statusFilter), overPrivateClinicCap).Scan(&total); err != nil {
+	if err := r.db.QueryRowContext(ctx, countQ, strings.TrimSpace(query), strings.TrimSpace(classFilter), string(statusFilter), overPrivateClinicCap, strings.TrimSpace(filters.TrainingCenter), filters.SignatureMissingOnly).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count report students: %w", err)
 	}
 
@@ -84,6 +85,7 @@ WITH students AS (
 	   AND ($3::text = 'all' OR u.status = $3::text)
 	   AND (NOT $4::boolean OR (SELECT count(*) FROM entries pe JOIN contacts pc ON pc.id = pe.contact_id
              WHERE pe.user_id = u.id AND pc.type = 'client' AND pc.metadata->>'clientInstitution' = 'privateClinic') > COALESCE(cl.private_clinic_cap, 160))
+` + studentExtraWhere("$7", "$8") + `
 ), regular AS (
     SELECT
         e.user_id,
@@ -135,7 +137,7 @@ SELECT
  LIMIT $5 OFFSET $6
 `
 
-	rows, err := r.db.QueryContext(ctx, q, strings.TrimSpace(query), strings.TrimSpace(classFilter), string(statusFilter), overPrivateClinicCap, limit, offset)
+	rows, err := r.db.QueryContext(ctx, q, strings.TrimSpace(query), strings.TrimSpace(classFilter), string(statusFilter), overPrivateClinicCap, limit, offset, strings.TrimSpace(filters.TrainingCenter), filters.SignatureMissingOnly)
 	if err != nil {
 		return nil, 0, fmt.Errorf("search student report summaries: %w", err)
 	}

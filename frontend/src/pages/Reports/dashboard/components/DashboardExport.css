@@ -179,34 +179,85 @@
   outline: 3px solid #91c6b9;
   outline-offset: 3px;
 }
-.reports-root .training-center-filter {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-  width: 100%;
-  border-top: 1px solid #edf1ef;
-  padding-top: 0.65rem;
-  margin-top: 0.25rem;
-  font-size: 0.8rem;
-  color: #587568;
-}
-.reports-root .training-center-filter input {
-  width: min(300px, 100%);
-  border: 1px solid #cbd8d1;
-  border-radius: 6px;
-  padding: 0.45rem 0.7rem;
-  color: #25453a;
-  background: #f9fbfa;
-}
-.reports-root .training-center-filter small {
-  color: #7b8e83;
-}
 @media (max-width: 640px) {
   .reports-root .dashboard-export-dialog {
     padding: 1rem;
   }
   .reports-root .dashboard-export-dialog footer {
     flex-wrap: wrap;
+  }
+}
+.reports-root .student-directory-tabs {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0.8rem 2rem 0;
+  flex-shrink: 0;
+}
+.reports-root .student-directory-tabs button {
+  border: 1px solid #d3dfdb;
+  background: white;
+  color: #567369;
+  border-radius: 8px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.reports-root .student-directory-tabs button[aria-pressed="true"] {
+  background: #e8f4ef;
+  border-color: #82b8aa;
+  color: #096a5c;
+}
+.reports-root .contact-directory-filters {
+  display: flex;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.reports-root .contact-directory-filters label {
+  display: grid;
+  gap: 0.25rem;
+  color: #61776e;
+  font-size: 0.75rem;
+}
+.reports-root .contact-directory-filters :is(input, select) {
+  border: 1px solid #cbd8d1;
+  border-radius: 7px;
+  padding: 0.45rem 0.6rem;
+  background: #f9fbfa;
+  color: #294d41;
+  font-size: 0.83rem;
+  max-width: 100%;
+}
+.reports-root .contact-directory-filters input:disabled {
+  opacity: 0.45;
+}
+.reports-root .contact-directory-show-students {
+  border: 1px solid #c6ddd4;
+  background: #edf7f2;
+  color: #0d7260;
+  border-radius: 7px;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.reports-root .contact-directory-show-students:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 640px) {
+  .reports-root .student-directory-tabs {
+    padding: 0.6rem 1rem 0;
+  }
+  .reports-root .student-directory-tabs button {
+    padding: 0.4rem 0.55rem;
+    font-size: 0.78rem;
+  }
+  .reports-root .contact-directory-filters label {
+    flex: 1 1 145px;
   }
 }

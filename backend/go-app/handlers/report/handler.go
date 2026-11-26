@@ -61,6 +61,7 @@ func (h *ReportHandler) ListStudents(ctx *gin.Context) {
 		ctx.Query("overPrivateClinicCap") == "true",
 		page,
 		limit,
+		domain.StudentReportFilter{TrainingCenter: ctx.Query("center"), SignatureMissingOnly: ctx.Query("signatureMissingOnly") == "true"},
 	)
 	if err != nil {
 		log.Printf("[reports] students failed: %v", err)
@@ -349,6 +350,7 @@ func mapStudentReport(report domain.StudentReport) StudentReportResponse {
 			Specialty:                contact.Specialty,
 			ClientInstitution:        contact.ClientInstitution,
 			ClientTrainingCenterInfo: contact.ClientTrainingCenterInfo,
+			TrainingCenter:           contact.TrainingCenter,
 			Hours:                    contact.Hours,
 			ApprovedHours:            contact.ApprovedHours,
 			PendingHours:             contact.PendingHours,

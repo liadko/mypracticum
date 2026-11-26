@@ -4,14 +4,26 @@ import type { StudentSummary } from '../types';
 import { searchStudents, getStudentClasses } from '../services/studentApi';
 import { PaginatedDirectory } from './PaginatedDirectory';
 import type { ColumnDef } from './PaginatedDirectory';
-import { matchingStudents, type StudentFilters } from '../services/reportData';
+import { studentOptions, type StudentFilters } from '../services/reportData';
 import { DashboardExport } from './DashboardExport';
+import { ContactDirectory, StudentDirectoryTabs, type StudentDirectoryView } from './ContactDirectory';
+import type { ContactDirectoryOptions } from '../services/contactApi';
 
 interface StudentSearchProps {
   onSelectStudent: (studentId: string) => void;
 }
 
 export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent }) => {
+  const [directoryView, setDirectoryView] = useState<StudentDirectoryView>(() => {
+    const view = new URLSearchParams(window.location.search).get('studentView');
+    return view === 'client' || view === 'mentor' || view === 'therapist' ? view : 'students';
+  });
+  const changeView = (view: StudentDirectoryView) => {
+    setDirectoryView(view);
+    const url = new URL(window.location.href);
+    url.searchParams.set('studentView', view);
+    window.history.replaceState(null, '', url);
+  };
   const [query, setQuery] = useState<string>('');
   const [classFilter, setClassFilter] = useState<string>('all');
   const [classList, setClassList] = useState<string[]>([]);
@@ -26,7 +38,6 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
   const [frozenOnly, setFrozenOnly] = useState<boolean>(false);
   const statusFilter: 'active' | 'frozen' | 'all' = frozenOnly ? 'frozen' : includeFrozen ? 'all' : 'active';
   const [centerFilter, setCenterFilter] = useState('');
-  const [scanProgress, setScanProgress] = useState('');
   const [reloadVersion, setReloadVersion] = useState(0);
 
   const [students, setStudents] = useState<StudentSummary[]>([]);
@@ -66,33 +77,25 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
   }), [query, classFilter, sortBy, sortDirection, statusFilter, overCapOnly, signatureOnlyFilter, centerFilter]);
 
   useEffect(() => {
+    if (directoryView !== 'students') return;
     const controller = new AbortController();
     setIsSearching(true);
     setSearchError(null);
-    setScanProgress('');
     const timer = setTimeout(async () => {
       try {
-        if (exportFilters.center.trim() || exportFilters.signatureMissingOnly) {
-          const all = await matchingStudents(exportFilters, message => { if (!controller.signal.aborted) setScanProgress(message); }, controller.signal);
-          if (controller.signal.aborted) return;
-          setStudents(all.slice((page - 1) * 50, page * 50));
-          setTotalStudents(all.length);
-          setTotalPages(Math.max(1, Math.ceil(all.length / 50)));
-        } else {
-          const result = await searchStudents({ ...exportFilters.options, page, limit: 50 }, 50, controller.signal);
-          if (controller.signal.aborted) return;
-          setStudents(result.students);
-          setTotalStudents(result.total);
-          setTotalPages(result.totalPages);
-        }
+        const result = await searchStudents({ ...studentOptions(exportFilters), page, limit: 50 }, 50, controller.signal);
+        if (controller.signal.aborted) return;
+        setStudents(result.students);
+        setTotalStudents(result.total);
+        setTotalPages(result.totalPages);
       } catch (error) {
         if (!controller.signal.aborted) setSearchError(error instanceof Error ? error.message : 'שגיאה בחיפוש תלמידים');
       } finally {
-        if (!controller.signal.aborted) { setIsSearching(false); setScanProgress(''); }
+        if (!controller.signal.aborted) { setIsSearching(false); }
       }
     }, 350);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [exportFilters, page, reloadVersion]);
+  }, [exportFilters, page, reloadVersion, directoryView]);
   const loadData = () => setReloadVersion(value => value + 1);
 
   const handleSort = (field: string) => {
@@ -368,11 +371,8 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
         <span>חריגה ממכסת קליניקה פרטית</span>
       </button>
 
-      <label className="training-center-filter" htmlFor="training-center-filter">
-        <strong>מרכז הכשרה</strong>
-        <input id="training-center-filter" type="search" value={centerFilter} onChange={event => { setCenterFilter(event.target.value); setPage(1); }} placeholder="שם המרכז, למשל אנוש" />
-        <small>{scanProgress || 'תלמידים עם לפחות מטופל אחד במרכז זה'}</small>
-      </label>
+      {centerFilter && <button type="button" className="px-3 py-1 rounded border border-teal-300 bg-teal-50 text-teal-900" onClick={() => { setCenterFilter(''); setPage(1); }}>מרכז הכשרה: {centerFilter} ×</button>}
+
     </div>
   );
 
@@ -401,8 +401,17 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
 
   const filterDescription = [query && `חיפוש: ${query}`, classFilter !== 'all' && classFilter, centerFilter.trim() && `מרכז: ${centerFilter.trim()}`, signatureOnlyFilter && 'חסרה הצהרה חתומה', overCapOnly && 'חריגה ממכסת קליניקה פרטית', statusFilter === 'active' ? 'פעילים בלבד' : statusFilter === 'frozen' ? 'בהקפאה בלבד' : 'כולל תלמידים בהקפאה'].filter(Boolean).join(' · ');
 
-  return (
-    <PaginatedDirectory<StudentSummary>
+  const showCenterStudents = (options: ContactDirectoryOptions) => {
+    setCenterFilter(options.center || '');
+    setClassFilter(options.className || 'all');
+    setIncludeFrozen(options.status !== 'active');
+    setFrozenOnly(options.status === 'frozen');
+    setQuery(''); setSignatureOnlyFilter(false); setOverCapOnly(false); setPage(1);
+    changeView('students');
+  };
+  return (<>
+    <StudentDirectoryTabs value={directoryView} onChange={changeView} />
+    {directoryView !== 'students' ? <ContactDirectory key={directoryView} type={directoryView} classes={availableClasses} initialCenter={centerFilter} onSelectStudent={onSelectStudent} onShowStudents={showCenterStudents} /> : <PaginatedDirectory<StudentSummary>
       title="תלמידים"
       subtitle="איתור, סינון וסריקה של שעות הדיווחי קליניים עבור תלמידי הפרקטיקום"
       icon={<Users className="w-5 h-5 text-teal-700" />}
@@ -431,6 +440,6 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
       onRetry={loadData}
       emptyText="לא נמצאו תלמידים מתאימים"
       itemKey={(st) => st.id}
-    />
-  );
+    />}
+  </>);
 };

@@ -52,6 +52,7 @@ func TestAdminAndReportRoutesRejectLowerRoles(t *testing.T) {
 		{http.MethodPost, "/api/v1/admin/entries/delete"},
 		{http.MethodPost, "/api/v1/users"},
 		{http.MethodGet, "/api/v1/reports/classes"},
+		{http.MethodGet, "/api/v1/reports/contacts"},
 		{http.MethodGet, "/api/v1/reports/students"},
 		{http.MethodGet, "/api/v1/reports/students/" + id},
 		{http.MethodGet, "/api/v1/reports/mentors"},

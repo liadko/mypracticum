@@ -46,6 +46,7 @@ func (s *ReportService) SearchStudents(
 	overPrivateClinicCap bool,
 	page int,
 	limit int,
+	additional ...domain.StudentReportFilter,
 ) (domain.StudentSearchPage, error) {
 	query = strings.TrimSpace(query)
 	classFilter = strings.TrimSpace(classFilter)
@@ -67,7 +68,11 @@ func (s *ReportService) SearchStudents(
 		limit = MaxReportStudentLimit
 	}
 
-	students, total, err := s.reportRepo.SearchStudentSummaries(ctx, query, classFilter, sortBy, sortDirection, statusFilter, overPrivateClinicCap, limit, (page-1)*limit)
+	filters := domain.StudentReportFilter{}
+	if len(additional) > 0 {
+		filters = additional[0]
+	}
+	students, total, err := s.reportRepo.SearchFilteredStudentSummaries(ctx, query, classFilter, sortBy, sortDirection, statusFilter, overPrivateClinicCap, filters, limit, (page-1)*limit)
 	if err != nil {
 		return domain.StudentSearchPage{}, DBError{fmt.Errorf("search students for reports: %w", err)}
 	}

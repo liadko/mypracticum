@@ -188,6 +188,8 @@ export function normalizeStudentReport(raw: any): StudentReport {
 }
 
 export interface SearchStudentsOptions {
+  center?: string;
+  signatureMissingOnly?: boolean;
   query?: string;
   className?: string;
   page?: number;
@@ -230,6 +232,8 @@ export async function searchStudents(
       sortDirection: params.sortDirection || 'asc',
       includeFrozen: params.includeFrozen === true,
       status: params.status,
+      center: params.center,
+      signatureMissingOnly: params.signatureMissingOnly,
       overPrivateClinicCap: params.overPrivateClinicCap === true,
     };
   }
@@ -251,6 +255,8 @@ export async function searchStudents(
     queryParams.append('sortDirection', options.sortDirection);
   }
   const status = options.status ?? (options.includeFrozen ? 'all' : 'active');
+  if (options.center?.trim()) queryParams.append('center', options.center.trim());
+  if (options.signatureMissingOnly) queryParams.append('signatureMissingOnly', 'true');
   if (status !== 'active') {
     queryParams.append('status', status);
     // Understood by the backend before status existed, so either one works.

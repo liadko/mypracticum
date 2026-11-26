@@ -3,13 +3,26 @@ import type { MentorSummary, StudentSummary } from "../types";
 import type { SearchMentorsOptions } from "../types";
 import { searchMentors } from "./mentorApi";
 import {
-  loadContactReports,
   matchingStudents,
   trainingCenterName,
   type ContactReport,
   type Progress,
   type StudentFilters,
 } from "./reportData";
+
+import {
+  fetchAllContacts,
+  groupContactRows,
+  type ContactDirectoryOptions,
+  type ContactRow,
+} from "./contactApi";
+
+export interface ContactsExportContext {
+  options: ContactDirectoryOptions;
+  visible: ContactRow[];
+  total: number;
+  page: number;
+}
 
 export type ExportKind = "students" | "contacts" | "mentors";
 export type ExportScope = "all" | "page";
@@ -253,6 +266,7 @@ export async function exportDashboard({
   scope,
   students,
   mentors,
+  contacts,
   progress,
   signal,
 }: {
@@ -260,6 +274,7 @@ export async function exportDashboard({
   scope: ExportScope;
   students?: StudentExportContext;
   mentors?: MentorExportContext;
+  contacts?: ContactsExportContext;
   progress?: Progress;
   signal?: AbortSignal;
 }): Promise<number> {
@@ -273,30 +288,47 @@ export async function exportDashboard({
         : await fetchAllMentors(mentors?.options || {}, progress, signal);
     count = rows.length;
     book = await createMentorWorkbook(rows);
+  } else if (kind === "contacts") {
+    let rows: ContactRow[];
+    if (contacts)
+      rows =
+        scope === "page"
+          ? contacts.visible
+          : await fetchAllContacts(contacts.options, progress, signal);
+    else if (students) {
+      if (scope === "page" && !students.visible.length)
+        throw new Error("לא נמצאו תלמידים בעמוד המוצג.");
+      const filter = students.filters;
+      rows = await fetchAllContacts(
+        {
+          studentQuery: filter.options.query,
+          className: filter.options.className,
+          status:
+            filter.options.status ??
+            (filter.options.includeFrozen ? "all" : "active"),
+          studentCenter: filter.center,
+          signatureMissingOnly: filter.signatureMissingOnly,
+          overPrivateClinicCap: filter.options.overPrivateClinicCap,
+          studentIds:
+            scope === "page"
+              ? students.visible.map((student) => student.id)
+              : undefined,
+        },
+        progress,
+        signal,
+      );
+    } else throw new Error("יש לפתוח רשימת תלמידים או אנשי קשר.");
+    count = rows.length;
+    book = await createContactsWorkbook(groupContactRows(rows));
   } else {
     if (!students)
-      throw new Error(
-        "יש לפתוח את רשימת התלמידים כדי לייצא תלמידים או אנשי קשר.",
-      );
+      throw new Error("יש לפתוח את רשימת התלמידים כדי לייצא תלמידים.");
     const rows =
       scope === "page"
         ? students.visible
         : await matchingStudents(students.filters, progress, signal);
-    if (kind === "contacts") {
-      const details = await loadContactReports(rows, progress, signal);
-      count = details.reduce(
-        (total, report) =>
-          total +
-          report.contacts.clients.length +
-          report.contacts.mentors.length +
-          report.contacts.therapists.length,
-        0,
-      );
-      book = await createContactsWorkbook(details);
-    } else {
-      count = rows.length;
-      book = await createStudentWorkbook(rows);
-    }
+    count = rows.length;
+    book = await createStudentWorkbook(rows);
   }
   if (!count) throw new Error("לא נמצאו נתונים לייצוא לפי הסינון שנבחר.");
   signal?.throwIfAborted();

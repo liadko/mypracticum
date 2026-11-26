@@ -6,6 +6,7 @@ import {
   type ExportScope,
   type StudentExportContext,
   type MentorExportContext,
+  type ContactsExportContext,
 } from "../services/reportExport";
 import "./DashboardExport.css";
 
@@ -30,17 +31,19 @@ const choices: { kind: ExportKind; title: string; description: string }[] = [
 export function DashboardExport({
   students,
   mentors,
+  contacts,
   disabled = false,
   filterDescription = "",
 }: {
   students?: StudentExportContext;
   mentors?: MentorExportContext;
+  contacts?: ContactsExportContext;
   disabled?: boolean;
   filterDescription?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<ExportKind>(
-    mentors ? "mentors" : "students",
+    contacts ? "contacts" : mentors ? "mentors" : "students",
   );
   const [scope, setScope] = useState<ExportScope>("all");
   const [busy, setBusy] = useState(false);
@@ -65,10 +68,17 @@ export function DashboardExport({
     setBusy(false);
     setOpen(false);
   };
-  const currentPageAvailable = kind === "mentors" ? !!mentors : !!students;
-  const total = kind === "mentors" ? mentors?.total : students?.total;
-  const pageCount =
-    kind === "mentors" ? mentors?.visible.length : students?.visible.length;
+  const context =
+    kind === "mentors"
+      ? mentors
+      : kind === "contacts" && contacts
+        ? contacts
+        : students;
+  const currentPageAvailable = !!context;
+  const total = context?.total;
+  const pageCount = context?.visible.length;
+  const unit =
+    kind === "mentors" ? "מדריכים" : contacts ? "אנשי קשר" : "תלמידים";
   const start = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -84,6 +94,7 @@ export function DashboardExport({
         scope,
         students,
         mentors,
+        contacts,
         signal: controller.signal,
         progress: (text) => {
           if (!controller.signal.aborted) setProgress(text);
@@ -115,7 +126,7 @@ export function DashboardExport({
         className="dashboard-export-trigger"
         disabled={disabled}
         onClick={() => {
-          setKind(mentors ? "mentors" : "students");
+          setKind(contacts ? "contacts" : mentors ? "mentors" : "students");
           setScope("all");
           setError("");
           setProgress("");
@@ -160,7 +171,11 @@ export function DashboardExport({
           <fieldset disabled={busy}>
             <legend>מה לייצא?</legend>
             {choices
-              .filter((choice) => students || choice.kind === "mentors")
+              .filter((choice) =>
+                contacts
+                  ? choice.kind === "contacts"
+                  : students || choice.kind === "mentors",
+              )
               .map((choice) => (
                 <label
                   className={`dashboard-export-choice${kind === choice.kind ? " selected" : ""}`}
@@ -194,15 +209,17 @@ export function DashboardExport({
                 {total !== undefined && (
                   <strong>
                     {" "}
-                    {total} {kind === "mentors" ? "מדריכים" : "תלמידים"} תואמים.
+                    {total} {unit} תואמים.
                   </strong>
                 )}
               </>
             )}
             {kind === "contacts" && (
               <p>
-                כל אנשי הקשר של התלמידים התואמים לסינון. כל שורה משויכת לתלמיד
-                אחד; אפשר לסנן לפי שם המרכז גם באקסל.
+                {contacts
+                  ? "אנשי הקשר התואמים לסינון בתצוגה זו."
+                  : "כל אנשי הקשר של התלמידים התואמים לסינון."}{" "}
+                כל שורה משויכת לתלמיד אחד; אפשר לסנן לפי שם המרכז גם באקסל.
               </p>
             )}
           </div>
@@ -234,7 +251,7 @@ export function DashboardExport({
                 <strong>העמוד המוצג בלבד</strong>
                 <small>
                   {currentPageAvailable
-                    ? `${pageCount} ${kind === "mentors" ? "מדריכים" : "תלמידים"} בעמוד ${kind === "mentors" ? mentors?.page : students?.page}`
+                    ? `${pageCount} ${unit} בעמוד ${context?.page}`
                     : "זמין מתוך רשימת המדריכים"}
                 </small>
               </span>

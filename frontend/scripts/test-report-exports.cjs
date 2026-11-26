@@ -98,7 +98,7 @@ const filters = {
   signatureMissingOnly: false,
   center: "",
 };
-function mockFetch(students, reportFor = (s) => rawReport(s), mentors = []) {
+function mockFetch(students, contacts = [], mentors = []) {
   const calls = [];
   global.fetch = async (input) => {
     const url = new URL(String(input), window.location.origin);
@@ -114,10 +114,15 @@ function mockFetch(students, reportFor = (s) => rawReport(s), mentors = []) {
         limit,
         totalPages: Math.max(1, Math.ceil(students.length / limit)),
       };
-    else if (url.pathname.includes("/reports/students/")) {
-      const s = students.find((s) => s.id === url.pathname.split("/").at(-1));
-      body = await reportFor(s);
-      if (body === "error") return new Response("{}", { status: 500 });
+    else if (url.pathname.endsWith("/reports/contacts")) {
+      if (contacts === "error") return new Response("{}", { status: 500 });
+      body = {
+        contacts: contacts.slice((page - 1) * limit, page * limit),
+        total: contacts.length,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(contacts.length / limit)),
+      };
     } else if (url.pathname.endsWith("/reports/mentors"))
       body = {
         mentors: mentors.slice((page - 1) * limit, page * limit),
@@ -247,71 +252,131 @@ test("legacy center names survive partially filled structured details", () => {
   );
   const contact = report.contacts.clients[0];
   assert.equal(data.trainingCenterName(contact), "אנוש");
-  assert.equal(data.matchesCenter(contact, "אנוש"), true);
 });
-test("center and signature filters inspect all pages and distinguish private clinics", async () => {
-  token = "center-test";
-  const students = Array.from({ length: 101 }, (_, i) => student(i + 1));
-  const calls = mockFetch(students, (s) =>
-    rawReport(s, [
-      s.id === "student-101"
-        ? centerClient
-        : { id: "private", name: "אנוש", clientInstitution: "privateClinic" },
-    ]),
-  );
+test("center and signature search is filtered by the backend without student report requests", async () => {
+  const calls = mockFetch([student(101)]);
   const matches = await data.matchingStudents({
     ...filters,
     center: " אנוש ",
     signatureMissingOnly: true,
   });
-  assert.deepEqual(
-    matches.map((s) => s.id),
-    ["student-101"],
-  );
-  assert.equal(
-    calls.filter((url) => url.pathname.endsWith("/reports/students")).length,
-    2,
-  );
-  assert.ok(
-    data.matchesCenter(
-      { institution: "trainingCenter", trainingCenterInfo: "אנוש, אשדוד" },
-      "אנוש",
-    ),
-  );
-  assert.equal(
-    data.matchesCenter(
-      { institution: "privateClinic", trainingCenterInfo: "אנוש" },
-      "אנוש",
-    ),
-    false,
-  );
+  assert.equal(matches.length, 1);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].pathname.endsWith("/reports/students"));
+  assert.equal(calls[0].searchParams.get("center"), "אנוש");
+  assert.equal(calls[0].searchParams.get("signatureMissingOnly"), "true");
 });
-test("report lookup is bounded, reused within an account, and cleared on account change", async () => {
-  token = "cache-first";
-  const students = Array.from({ length: 8 }, (_, i) => student(i + 1));
-  let active = 0,
-    peak = 0;
-  const calls = mockFetch(students, async (s) => {
-    active++;
-    peak = Math.max(peak, active);
-    await new Promise((resolve) => nativeTimeout(resolve, 2));
-    active--;
-    return rawReport(s, [centerClient]);
+const contactRow = (i, type = "client") => ({
+  student: student(Math.floor(i / 4) + 1),
+  contact: {
+    ...centerClient,
+    id: `contact-${i}`,
+    type,
+    hours: 7,
+    approvedHours: 3,
+    pendingHours: 4,
+  },
+});
+test("1040 contacts across 260 students export with two bulk requests and no per-student lookups", async () => {
+  blobs = [];
+  const rows = Array.from({ length: 1040 }, (_, i) => contactRow(i));
+  const calls = mockFetch([], rows);
+  const count = await exportsApi.exportDashboard({
+    kind: "contacts",
+    scope: "all",
+    contacts: {
+      options: {
+        type: "client",
+        center: "אנוש",
+        className: "מחזור א",
+        status: "all",
+        sortBy: "hours",
+        sortDirection: "desc",
+        query: "א.ב",
+        institution: "trainingCenter",
+      },
+      visible: [],
+      total: 1040,
+      page: 1,
+    },
   });
-  await data.loadContactReports(students.map(normalizeStudentSummary));
-  assert.ok(peak > 1 && peak <= 4);
-  assert.equal(calls.length, 8);
-  await data.loadContactReports(students.map(normalizeStudentSummary));
-  assert.equal(calls.length, 8);
-  token = "cache-second";
-  await data.loadContactReports(students.map(normalizeStudentSummary));
-  assert.equal(calls.length, 16);
+  assert.equal(count, 1040);
+  assert.equal(calls.length, 2);
+  for (const url of calls) {
+    assert.ok(url.pathname.endsWith("/reports/contacts"));
+    for (const [key, value] of Object.entries({
+      type: "client",
+      center: "אנוש",
+      class: "מחזור א",
+      status: "all",
+      sortBy: "hours",
+      sortDirection: "desc",
+      query: "א.ב",
+      institution: "trainingCenter",
+      limit: "1000",
+    }))
+      assert.equal(url.searchParams.get(key), value);
+  }
+  const book = await readDownload();
+  assert.equal(book.worksheets[0].rowCount, 1041);
+  assert.equal(book.worksheets[0].getRow(2).getCell(8).value, "אנוש");
+});
+test("current contacts page exports exactly the displayed rows without fetching", async () => {
+  blobs = [];
+  const calls = mockFetch([]);
+  const row = {
+    ...contactRow(1),
+    student: normalizeStudentSummary(student(1)),
+  };
+  assert.equal(
+    await exportsApi.exportDashboard({
+      kind: "contacts",
+      scope: "page",
+      contacts: {
+        options: { type: "client" },
+        visible: [row],
+        total: 1040,
+        page: 2,
+      },
+    }),
+    1,
+  );
+  assert.equal(calls.length, 0);
+  assert.equal((await readDownload()).worksheets[0].rowCount, 2);
+});
+test("contacts exported from the student page use owner filters and selected student IDs in one request", async () => {
+  const calls = mockFetch([], [contactRow(1)]);
+  const context = {
+    filters: { ...filters, center: "אנוש", signatureMissingOnly: true },
+    visible: [normalizeStudentSummary(student(1))],
+    page: 1,
+    total: 260,
+  };
+  await exportsApi.exportDashboard({
+    kind: "contacts",
+    scope: "page",
+    students: context,
+  });
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].pathname.endsWith("/reports/contacts"));
+  assert.equal(calls[0].searchParams.get("studentIds"), "student-1");
+  assert.equal(calls[0].searchParams.get("studentCenter"), "אנוש");
+  assert.equal(calls[0].searchParams.get("studentQuery"), "sample");
+  assert.equal(calls[0].searchParams.get("signatureMissingOnly"), "true");
+  await assert.rejects(
+    exportsApi.exportDashboard({
+      kind: "contacts",
+      scope: "page",
+      students: { ...context, visible: [] },
+    }),
+  );
+  assert.equal(calls.length, 1);
 });
 test("a failed report prevents any partial download, and cancelled exports do not download", async () => {
   token = "failure";
   blobs = [];
   const students = [student(1)];
-  mockFetch(students, () => "error");
+  mockFetch(students, "error");
   const context = {
     filters,
     visible: students.map(normalizeStudentSummary),
@@ -348,7 +413,7 @@ test("registered mentor export paginates mentor accounts, separately from studen
     studentCount: 0,
     submittedHours: { mentorApproved: 3, mentorPending: 1 },
   }));
-  const calls = mockFetch([], undefined, mentors);
+  const calls = mockFetch([], [], mentors);
   assert.equal(
     await exportsApi.exportDashboard({
       kind: "mentors",
@@ -375,11 +440,58 @@ test("registered mentor export paginates mentor accounts, separately from studen
     exportsApi.exportDashboard({ kind: "mentors", scope: "page" }),
   );
 });
-test('export menu offers all three types and defaults to all pages', () => {
-  const React = require('react');
-  const { renderToStaticMarkup } = require('react-dom/server');
-  const { DashboardExport } = require(path.join(__dirname, '../src/pages/Reports/dashboard/components/DashboardExport.tsx'));
-  const html = renderToStaticMarkup(React.createElement(DashboardExport, { students: { filters, visible: [], total: 105, page: 1 } }));
-  for (const text of ['תלמידים', 'אנשי קשר של התלמידים', 'מדריכים רשומים', 'כל התוצאות בכל העמודים', 'העמוד המוצג בלבד']) assert.ok(html.includes(text));
-  assert.match(html, /name="export-scope"[^>]*checked=""[^>]*value="all"|name="export-scope"[^>]*value="all"[^>]*checked=""/);
+test("export menu offers all three types and defaults to all pages", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { DashboardExport } = require(
+    path.join(
+      __dirname,
+      "../src/pages/Reports/dashboard/components/DashboardExport.tsx",
+    ),
+  );
+  const html = renderToStaticMarkup(
+    React.createElement(DashboardExport, {
+      students: { filters, visible: [], total: 105, page: 1 },
+    }),
+  );
+  for (const text of [
+    "תלמידים",
+    "אנשי קשר של התלמידים",
+    "מדריכים רשומים",
+    "כל התוצאות בכל העמודים",
+    "העמוד המוצג בלבד",
+  ])
+    assert.ok(html.includes(text));
+  assert.match(
+    html,
+    /name="export-scope"[^>]*checked=""[^>]*value="all"|name="export-scope"[^>]*value="all"[^>]*checked=""/,
+  );
+});
+
+test("contact view export menu preserves contact scope and defaults to all pages", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { DashboardExport } = require(
+    path.join(
+      __dirname,
+      "../src/pages/Reports/dashboard/components/DashboardExport.tsx",
+    ),
+  );
+  const html = renderToStaticMarkup(
+    React.createElement(DashboardExport, {
+      contacts: {
+        options: { type: "client", center: "אנוש" },
+        visible: [],
+        total: 260,
+        page: 1,
+      },
+    }),
+  );
+  assert.match(
+    html,
+    /name="export-kind"[^>]*checked=""[^>]*value="contacts"|name="export-kind"[^>]*value="contacts"[^>]*checked=""/,
+  );
+  assert.ok(html.includes("260 אנשי קשר תואמים"));
+  assert.ok(!html.includes('value="students"'));
+  assert.ok(html.includes('value="all"'));
 });

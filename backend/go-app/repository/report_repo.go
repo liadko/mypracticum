@@ -11,6 +11,8 @@ import (
 // ReportRepo contains read-only queries designed for the analyst dashboard.
 // It deliberately does not expose arbitrary SQL to callers.
 type ReportRepo interface {
+	SearchContactDirectory(ctx context.Context, query domain.ContactDirectoryQuery) ([]domain.ContactDirectoryRow, int64, error)
+	SearchFilteredStudentSummaries(ctx context.Context, query, classFilter, sortBy, sortDirection string, statusFilter domain.StudentStatusFilter, overPrivateClinicCap bool, filters domain.StudentReportFilter, limit, offset int) ([]domain.StudentSummary, int64, error)
 	SearchStudentSummaries(ctx context.Context, query, classFilter, sortBy, sortDirection string, statusFilter domain.StudentStatusFilter, overPrivateClinicCap bool, limit, offset int) ([]domain.StudentSummary, int64, error)
 	ListStudentClasses(ctx context.Context) ([]string, error)
 	SearchMentorSummaries(ctx context.Context, query, sortBy, sortDirection string, limit, offset int) ([]domain.MentorSummary, int64, error)

@@ -29,7 +29,7 @@ export const Header: React.FC<HeaderProps> = ({
     },
     {
       id: 'mentors',
-      label: 'מדריכים',
+      label: 'מדריכים רשומים',
       icon: <UserCheck className="w-4 h-4" />,
     },
   ];
