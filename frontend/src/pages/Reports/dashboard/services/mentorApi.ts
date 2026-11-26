@@ -77,7 +77,8 @@ export function normalizeMentorEvent(raw: any): MentorEvent {
  * Fetches mentor directory via `GET /api/v1/reports/mentors?query=&page=1&limit=50&sortBy=name&sortDirection=asc`
  */
 export async function searchMentors(
-  options: SearchMentorsOptions = {}
+  options: SearchMentorsOptions = {},
+  signal?: AbortSignal,
 ): Promise<SearchMentorsResult> {
   const queryParams = {
     query: options.query?.trim() || '',
@@ -87,7 +88,7 @@ export async function searchMentors(
     sortDirection: options.sortDirection || 'desc',
   };
 
-  const data = await fetchWithAuth<any>('/v1/reports/mentors', queryParams);
+  const data = await fetchWithAuth<any>('/v1/reports/mentors', queryParams, signal);
 
   if (data && typeof data === 'object' && Array.isArray(data.mentors)) {
     const rawMentors = data.mentors;

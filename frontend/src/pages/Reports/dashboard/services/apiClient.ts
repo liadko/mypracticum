@@ -5,7 +5,8 @@ import { getApiBaseUrl, getJwtToken } from './apiConfig';
  */
 export async function fetchWithAuth<T>(
   endpoint: string,
-  queryParams?: Record<string, string | number | boolean | undefined | null>
+  queryParams?: Record<string, string | number | boolean | undefined | null>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const baseUrl = getApiBaseUrl();
   const token = getJwtToken();
@@ -23,6 +24,7 @@ export async function fetchWithAuth<T>(
   let response: Response;
   try {
     response = await fetch(urlObj.toString(), {
+      signal,
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

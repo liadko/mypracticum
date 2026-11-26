@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { UserCheck, Clock, CheckCircle2, FileX } from 'lucide-react';
 import type { MentorSummary } from '../types';
 import { searchMentors } from '../services/mentorApi';
+import { DashboardExport } from './DashboardExport';
 import { PaginatedDirectory } from './PaginatedDirectory';
 import type { ColumnDef } from './PaginatedDirectory';
 
@@ -64,38 +65,29 @@ export const MentorSearch: React.FC<MentorSearchProps> = ({ onSelectMentor }) =>
   const [totalMentors, setTotalMentors] = useState<number>(0);
   const [totalPages, setTotalPages] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = () => {
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
-
-    searchMentors({
-      query,
-      sortBy,
-      sortDirection,
-      page,
-      limit: 50,
-    })
-      .then((res) => {
-        setMentors(res.mentors);
-        setTotalMentors(res.total);
-        setTotalPages(res.totalPages);
-        setLoading(false);
-      })
-      .catch((err: any) => {
-        setError(err.message || 'שגיאה בחיפוש מדריכים');
-        setLoading(false);
-      });
-  };
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      loadData();
+    const timer = setTimeout(async () => {
+      try {
+        const result = await searchMentors({ query, sortBy, sortDirection, page, limit: 50 }, controller.signal);
+        if (controller.signal.aborted) return;
+        setMentors(result.mentors);
+        setTotalMentors(result.total);
+        setTotalPages(result.totalPages);
+      } catch (error) {
+        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'שגיאה בחיפוש מדריכים');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     }, 250);
-
-    return () => clearTimeout(timer);
-  }, [query, sortBy, sortDirection, page]);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, sortBy, sortDirection, page, reloadVersion]);
+  const loadData = () => setReloadVersion(value => value + 1);
 
   const handleSort = (field: string) => {
     if (sortBy === field) {
@@ -196,6 +188,7 @@ export const MentorSearch: React.FC<MentorSearchProps> = ({ onSelectMentor }) =>
         setPage(1);
       }}
       searchPlaceholder="חפש מדריך לפי שם או כתובת דוא&quot;ל..."
+      headerActions={<DashboardExport mentors={{ options: { query, sortBy, sortDirection }, visible: mentors, total: totalMentors, page }} disabled={loading || !!error} filterDescription={query ? `חיפוש: ${query}` : 'כל המדריכים הרשומים'} />}
       isFiltered={false}
       onClearFilters={handleClearFilters}
       items={mentors}

@@ -134,6 +134,13 @@ export interface ClientContact {
   name: string; // או מזהה מטופל אנונימי
   institution?: string; // מוסד / מרפאה
   trainingCenterInfo?: string;
+  legacyTrainingCenterInfo?: string;
+  trainingCenter?: {
+    name: string;
+    city: string;
+    contactPerson: string;
+    contactPhone?: string;
+  };
   hours: number;
   ageGroup?: string;
 }

@@ -156,6 +156,8 @@ export function normalizeStudentReport(raw: any): StudentReport {
     id: c.id,
     name: c.name,
     institution: c.institution || c.clientInstitution,
+    trainingCenter: c.trainingCenter || undefined,
+    legacyTrainingCenterInfo: c.clientTrainingCenterInfo || c.trainingCenterInfo,
     trainingCenterInfo: c.trainingCenter
       ? [c.trainingCenter.name, c.trainingCenter.city, c.trainingCenter.contactPerson, c.trainingCenter.contactPhone].filter(Boolean).join(', ')
       : c.trainingCenterInfo || c.clientTrainingCenterInfo,
@@ -212,7 +214,8 @@ export interface SearchStudentsResult {
  */
 export async function searchStudents(
   params: string | SearchStudentsOptions = '',
-  limitParam: number = 50
+  limitParam: number = 50,
+  signal?: AbortSignal,
 ): Promise<SearchStudentsResult> {
   let options: SearchStudentsOptions;
   if (typeof params === 'string') {
@@ -263,6 +266,7 @@ export async function searchStudents(
   let response: Response;
   try {
     response = await fetch(url, {
+      signal,
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -320,7 +324,7 @@ export async function searchStudents(
 /**
  * Fetches comprehensive practicum report for a student via `GET /api/v1/reports/students/:studentId`
  */
-export async function getStudentReport(studentId: string): Promise<StudentReport> {
+export async function getStudentReport(studentId: string, signal?: AbortSignal): Promise<StudentReport> {
   const baseUrl = getApiBaseUrl();
   const token = getJwtToken();
 
@@ -328,6 +332,7 @@ export async function getStudentReport(studentId: string): Promise<StudentReport
   let response: Response;
   try {
     response = await fetch(url, {
+      signal,
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Filter, Clock, CheckCircle2, FileX, Users, Snowflake, Download, Loader2, AlertTriangle } from 'lucide-react';
+import { Filter, Clock, CheckCircle2, FileX, Users, Snowflake, AlertTriangle } from 'lucide-react';
 import type { StudentSummary } from '../types';
 import { searchStudents, getStudentClasses } from '../services/studentApi';
 import { PaginatedDirectory } from './PaginatedDirectory';
 import type { ColumnDef } from './PaginatedDirectory';
-import { exportStudentsToExcel } from '../services/studentExport';
+import { matchingStudents, type StudentFilters } from '../services/reportData';
+import { DashboardExport } from './DashboardExport';
 
 interface StudentSearchProps {
   onSelectStudent: (studentId: string) => void;
@@ -24,7 +25,9 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
   const [includeFrozen, setIncludeFrozen] = useState<boolean>(false);
   const [frozenOnly, setFrozenOnly] = useState<boolean>(false);
   const statusFilter: 'active' | 'frozen' | 'all' = frozenOnly ? 'frozen' : includeFrozen ? 'all' : 'active';
-  const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [centerFilter, setCenterFilter] = useState('');
+  const [scanProgress, setScanProgress] = useState('');
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   const [students, setStudents] = useState<StudentSummary[]>([]);
   const [totalStudents, setTotalStudents] = useState<number>(0);
@@ -56,39 +59,41 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
     return Array.from(set).filter((c) => Boolean(c && c.trim())).sort();
   }, [classList, students]);
 
-  const loadData = () => {
-    setIsSearching(true);
-    setSearchError(null);
-
-    searchStudents({
-      query,
-      className: classFilter,
-      sortBy,
-      sortDirection,
-      status: statusFilter,
-      overPrivateClinicCap: overCapOnly,
-      page,
-      limit: 50,
-    })
-      .then((res) => {
-        setStudents(res.students);
-        setTotalStudents(res.total);
-        setTotalPages(res.totalPages);
-        setIsSearching(false);
-      })
-      .catch((err: any) => {
-        setSearchError(err.message || 'שגיאה בחיפוש תלמידים');
-        setIsSearching(false);
-      });
-  };
+  const exportFilters = useMemo<StudentFilters>(() => ({
+    options: { query, className: classFilter, sortBy, sortDirection, status: statusFilter, overPrivateClinicCap: overCapOnly },
+    signatureMissingOnly: signatureOnlyFilter,
+    center: centerFilter,
+  }), [query, classFilter, sortBy, sortDirection, statusFilter, overCapOnly, signatureOnlyFilter, centerFilter]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      loadData();
-    }, 250);
-
-    return () => clearTimeout(timer);
-  }, [query, classFilter, sortBy, sortDirection, statusFilter, overCapOnly, page]);
+    const controller = new AbortController();
+    setIsSearching(true);
+    setSearchError(null);
+    setScanProgress('');
+    const timer = setTimeout(async () => {
+      try {
+        if (exportFilters.center.trim() || exportFilters.signatureMissingOnly) {
+          const all = await matchingStudents(exportFilters, message => { if (!controller.signal.aborted) setScanProgress(message); }, controller.signal);
+          if (controller.signal.aborted) return;
+          setStudents(all.slice((page - 1) * 50, page * 50));
+          setTotalStudents(all.length);
+          setTotalPages(Math.max(1, Math.ceil(all.length / 50)));
+        } else {
+          const result = await searchStudents({ ...exportFilters.options, page, limit: 50 }, 50, controller.signal);
+          if (controller.signal.aborted) return;
+          setStudents(result.students);
+          setTotalStudents(result.total);
+          setTotalPages(result.totalPages);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) setSearchError(error instanceof Error ? error.message : 'שגיאה בחיפוש תלמידים');
+      } finally {
+        if (!controller.signal.aborted) { setIsSearching(false); setScanProgress(''); }
+      }
+    }, 350);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [exportFilters, page, reloadVersion]);
+  const loadData = () => setReloadVersion(value => value + 1);
 
   const handleSort = (field: string) => {
     if (sortBy === field) {
@@ -100,38 +105,17 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
     setPage(1);
   };
 
-  const filteredStudents = useMemo(() => {
-    return students.filter((st) => {
-      if (signatureOnlyFilter && st.signatureSubmitted === true) {
-        return false;
-      }
-      return true;
-    });
-  }, [students, signatureOnlyFilter]);
+  const filteredStudents = students;
 
   const handleToggleSignatureFilter = () => {
     setSignatureOnlyFilter((prev) => !prev);
     setPage(1);
   };
 
-  const handleExport = async () => {
-    setIsExporting(true);
-    setSearchError(null);
-    try {
-      await exportStudentsToExcel(
-        { query, className: classFilter, sortBy, sortDirection, status: statusFilter, overPrivateClinicCap: overCapOnly },
-        (s) => !(signatureOnlyFilter && s.signatureSubmitted === true),
-      );
-    } catch (err: any) {
-      setSearchError(err.message || 'הייצוא לאקסל נכשל');
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
   const handleClearFilters = () => {
     setQuery('');
     setClassFilter('all');
+    setCenterFilter('');
     setSignatureOnlyFilter(false);
     setIncludeFrozen(false);
     setFrozenOnly(false);
@@ -384,14 +368,11 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
         <span>חריגה ממכסת קליניקה פרטית</span>
       </button>
 
-      <button
-        onClick={handleExport}
-        disabled={isExporting}
-        className="px-2.5 py-1 rounded transition border font-medium flex items-center gap-1.5 bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-50"
-      >
-        {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-slate-400" />}
-        <span>ייצוא לאקסל</span>
-      </button>
+      <label className="training-center-filter" htmlFor="training-center-filter">
+        <strong>מרכז הכשרה</strong>
+        <input id="training-center-filter" type="search" value={centerFilter} onChange={event => { setCenterFilter(event.target.value); setPage(1); }} placeholder="שם המרכז, למשל אנוש" />
+        <small>{scanProgress || 'תלמידים עם לפחות מטופל אחד במרכז זה'}</small>
+      </label>
     </div>
   );
 
@@ -418,10 +399,7 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
     </label>
   );
 
-  const displayTotal = signatureOnlyFilter ? filteredStudents.length : totalStudents;
-  const displayTotalPages = signatureOnlyFilter
-    ? Math.max(1, Math.ceil(filteredStudents.length / 50))
-    : totalPages;
+  const filterDescription = [query && `חיפוש: ${query}`, classFilter !== 'all' && classFilter, centerFilter.trim() && `מרכז: ${centerFilter.trim()}`, signatureOnlyFilter && 'חסרה הצהרה חתומה', overCapOnly && 'חריגה ממכסת קליניקה פרטית', statusFilter === 'active' ? 'פעילים בלבד' : statusFilter === 'frozen' ? 'בהקפאה בלבד' : 'כולל תלמידים בהקפאה'].filter(Boolean).join(' · ');
 
   return (
     <PaginatedDirectory<StudentSummary>
@@ -435,13 +413,13 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({ onSelectStudent })
       }}
       searchPlaceholder="חפש תלמיד לפי שם, דוא&quot;ל, מס' ת&quot;ז או מחזור לימודים..."
       extraFilters={extraFilters}
-      headerActions={frozenSwitch}
-      isFiltered={classFilter !== 'all' || signatureOnlyFilter || includeFrozen || overCapOnly}
+      headerActions={<div className="flex items-center flex-wrap gap-4">{frozenSwitch}<DashboardExport students={{ filters: exportFilters, visible: students, total: totalStudents, page }} disabled={isSearching || !!searchError} filterDescription={filterDescription} /></div>}
+      isFiltered={classFilter !== 'all' || signatureOnlyFilter || includeFrozen || overCapOnly || !!centerFilter.trim()}
       onClearFilters={handleClearFilters}
       items={filteredStudents}
-      total={displayTotal}
+      total={totalStudents}
       page={page}
-      totalPages={displayTotalPages}
+      totalPages={totalPages}
       onPageChange={(p) => setPage(p)}
       columns={columns}
       sortBy={sortBy}

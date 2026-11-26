@@ -1,0 +1,212 @@
+.reports-root .dashboard-export-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: flex-start;
+}
+.reports-root .dashboard-export-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: #0f766e;
+  color: #fff;
+  padding: 0.65rem 1rem;
+  border: 1px solid #0f766e;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.reports-root .dashboard-export-trigger:hover:not(:disabled) {
+  background: #115e59;
+}
+.reports-root .dashboard-export-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.reports-root .dashboard-export-result {
+  color: #0f766e;
+  font-size: 0.76rem;
+}
+.reports-root .dashboard-export-dialog {
+  width: min(560px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  border: 1px solid #dce7e5;
+  border-radius: 16px;
+  padding: 1.5rem;
+  color: #263c38;
+  background: #fff;
+  margin: auto;
+  box-shadow: 0 16px 60px #173c352b;
+  font-family: inherit;
+  direction: rtl;
+}
+.reports-root .dashboard-export-dialog::backdrop {
+  background: #1a353560;
+}
+.reports-root .dashboard-export-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.3rem;
+}
+.reports-root .dashboard-export-dialog h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 750;
+}
+.reports-root .dashboard-export-dialog header p {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+  color: #748680;
+}
+.reports-root .dashboard-export-close {
+  padding: 0.3rem;
+  border: 0;
+  background: transparent;
+  color: #728781;
+  cursor: pointer;
+}
+.reports-root .dashboard-export-dialog form {
+  display: grid;
+  gap: 1rem;
+}
+.reports-root .dashboard-export-dialog fieldset {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+.reports-root .dashboard-export-dialog legend {
+  font-size: 0.94rem;
+  font-weight: 700;
+  margin-bottom: 0.65rem;
+}
+.reports-root .dashboard-export-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  border: 1px solid #dde6e2;
+  border-radius: 10px;
+  padding: 0.8rem;
+  cursor: pointer;
+}
+.reports-root .dashboard-export-choice.selected {
+  border-color: #7cb9ae;
+  background: #f0f8f5;
+}
+.reports-root .dashboard-export-dialog input[type="radio"] {
+  accent-color: #0f766e;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+}
+.reports-root .dashboard-export-dialog strong {
+  display: block;
+  font-size: 0.94rem;
+}
+.reports-root .dashboard-export-dialog small {
+  display: block;
+  color: #748780;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  margin-top: 0.2rem;
+}
+.reports-root .dashboard-export-context {
+  padding: 0.8rem;
+  background: #f5f7f6;
+  border-radius: 9px;
+  font-size: 0.83rem;
+  line-height: 1.7;
+}
+.reports-root .dashboard-export-context p {
+  margin: 0.5rem 0 0;
+}
+.reports-root .dashboard-export-context strong {
+  display: inline;
+  font-size: inherit;
+}
+.reports-root .dashboard-export-scope {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  padding: 0.3rem;
+  cursor: pointer;
+}
+.reports-root .dashboard-export-scope:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.reports-root .dashboard-export-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.7rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e3ebe7;
+}
+.reports-root .dashboard-export-cancel {
+  background: white;
+  border: 1px solid #d7e3dd;
+  color: #4f7163;
+  padding: 0.6rem 1rem;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.reports-root .dashboard-export-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #0f766e;
+  font-size: 0.85rem;
+  margin: 0;
+}
+.reports-root .dashboard-export-error {
+  border: 1px solid #ebcfc7;
+  border-radius: 9px;
+  background: #fff5f2;
+  color: #974536;
+  padding: 0.7rem;
+  font-size: 0.85rem;
+}
+.reports-root .dashboard-export-dialog :is(button, input):focus-visible {
+  outline: 3px solid #91c6b9;
+  outline-offset: 3px;
+}
+.reports-root .training-center-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  width: 100%;
+  border-top: 1px solid #edf1ef;
+  padding-top: 0.65rem;
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: #587568;
+}
+.reports-root .training-center-filter input {
+  width: min(300px, 100%);
+  border: 1px solid #cbd8d1;
+  border-radius: 6px;
+  padding: 0.45rem 0.7rem;
+  color: #25453a;
+  background: #f9fbfa;
+}
+.reports-root .training-center-filter small {
+  color: #7b8e83;
+}
+@media (max-width: 640px) {
+  .reports-root .dashboard-export-dialog {
+    padding: 1rem;
+  }
+  .reports-root .dashboard-export-dialog footer {
+    flex-wrap: wrap;
+  }
+}
