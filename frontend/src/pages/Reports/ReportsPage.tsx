@@ -6,6 +6,7 @@ import { StudentDetails } from './dashboard/components/StudentDetails'
 import { MentorSearch } from './dashboard/components/MentorSearch'
 import { MentorDetails } from './dashboard/components/MentorDetails'
 import './reports.css'
+import { useAuth } from '../../context/AuthContext'
 
 type Tab = 'students' | 'mentors'
 type View = 'list' | 'details'
@@ -24,6 +25,7 @@ function readState() {
 
 export default function ReportsPage() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const initial = readState()
   const [activeTab, setActiveTab] = useState<Tab>(initial.tab)
   const [view, setView] = useState<View>(initial.view)
@@ -42,8 +44,10 @@ export default function ReportsPage() {
   const updateUrl = (tab: Tab, nextStudent: string | null, nextMentor: string | null) => {
     const url = new URL(window.location.href)
     url.searchParams.set('tab', tab)
-    nextStudent ? url.searchParams.set('studentId', nextStudent) : url.searchParams.delete('studentId')
-    nextMentor ? url.searchParams.set('mentorId', nextMentor) : url.searchParams.delete('mentorId')
+    if (nextStudent) url.searchParams.set('studentId', nextStudent)
+    else url.searchParams.delete('studentId')
+    if (nextMentor) url.searchParams.set('mentorId', nextMentor)
+    else url.searchParams.delete('mentorId')
     url.searchParams.delete('subTab')
     window.history.pushState({}, '', url)
   }
@@ -64,7 +68,7 @@ export default function ReportsPage() {
 
   return (
     <div className="reports-root h-screen overflow-hidden bg-slate-50 text-slate-900 font-sans flex flex-col dir-rtl">
-      <Header activeTab={activeTab} onTabChange={(tab) => showList(tab as Tab)} currentView={view} onNavigateList={() => showList()} onExit={exitToApplication} />
+      <Header activeTab={activeTab} onTabChange={(tab) => showList(tab as Tab)} currentView={view} onNavigateList={() => showList()} onExit={exitToApplication} onOpenAdmin={user?.roles.includes('admin') ? () => navigate('/admin') : undefined} />
       <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {activeTab === 'students' && (view === 'list' || !studentId ? <StudentSearch onSelectStudent={selectStudent} onSelectMentor={selectMentor} /> : <StudentDetails studentId={studentId} onBack={() => showList('students')} />)}
         {activeTab === 'mentors' && (view === 'list' || !mentorId ? <MentorSearch onSelectMentor={selectMentor} /> : <MentorDetails mentorId={mentorId} onBack={() => showList('mentors')} onSelectStudent={selectStudent} />)}

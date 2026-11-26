@@ -1,5 +1,5 @@
 import React from 'react';
-import { Users, UserCheck, LogOut } from 'lucide-react';
+import { Users, UserCheck, LogOut, Settings2 } from 'lucide-react';
 
 export interface TabConfig {
   id: string;
@@ -14,12 +14,14 @@ interface HeaderProps {
   onNavigateList?: () => void;
   onRefreshData?: () => void;
   onExit?: () => void;
+  onOpenAdmin?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onTabChange,
   onExit,
+  onOpenAdmin,
 }) => {
   const tabs: TabConfig[] = [
     {
@@ -37,10 +39,10 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-14">
+        <div className="flex items-center justify-between min-h-14 flex-wrap gap-2 py-2">
           
           {/* Right side: Branding & Tab Navigation */}
-          <div className="flex items-center gap-6">
+          <div className="flex items-center flex-wrap gap-3">
             <div
               onClick={onExit}
               className="flex items-center gap-2.5 cursor-pointer group"
@@ -83,6 +85,12 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Left side: Quick actions */}
           <div className="flex items-center space-x-2.5 space-x-reverse">
+            {onOpenAdmin && (
+              <button type="button" onClick={onOpenAdmin} className="flex items-center gap-1.5 text-sm text-slate-700 hover:text-teal-800 bg-white hover:bg-slate-50 px-3 py-1.5 rounded-md transition border border-slate-300 font-medium">
+                <Settings2 className="w-3.5 h-3.5" />
+                <span>אזור הניהול</span>
+              </button>
+            )}
             {onExit && (
               <button onClick={onExit} className="flex items-center gap-1.5 text-sm text-slate-700 hover:text-teal-800 bg-white hover:bg-slate-50 px-3 py-1.5 rounded-md transition border border-slate-300 font-medium">
                 <LogOut className="w-3.5 h-3.5" />

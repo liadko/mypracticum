@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowUpLeft,
+  ArrowRight,
   BarChart3,
   BookOpen,
   Clock3,
@@ -65,18 +65,18 @@ export default function AdminPage() {
   return (
     <div className="admin-shell" dir="rtl">
       <header className="admin-topbar">
-        <Link className="admin-brand" to="/student">
+        <Link className="admin-brand" to="/">
           <img src="/logo-text.png" alt="תמורות" />
           <span>
             פרקטיקום<span>אזור הניהול</span>
           </span>
         </Link>
         <nav aria-label="ניווט באתר">
-          <Link to="/student">
-            לאתר הפרקטיקום
-            <ArrowUpLeft size={17} />
+          <Link to="/" className="admin-site-navigation">
+            <ArrowRight size={17} />
+            חזרה לאתר
           </Link>
-          <Link to="/reports">
+          <Link to="/reports" className="admin-reports-navigation">
             <BarChart3 size={17} />
             דוחות ומעקב
           </Link>

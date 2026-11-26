@@ -137,11 +137,17 @@
 }
 .admin-shell .admin-topbar nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.65rem;
   align-items: center;
 }
 .admin-shell .admin-topbar nav a {
   display: flex;
+  border: 1px solid #cbd8d1;
+  background: #fff;
+  color: #334d43;
+  white-space: nowrap;
+  text-decoration: none;
   align-items: center;
   gap: 0.5rem;
   padding: 0.55rem 0.85rem;
@@ -152,6 +158,15 @@
 .admin-shell .admin-topbar nav a:hover {
   background: #edf5f1;
   text-decoration: none;
+}
+.admin-shell .admin-topbar nav a.admin-reports-navigation {
+  border-color: #b4d6cb;
+  background: #edf7f2;
+  color: #096b5c;
+}
+.admin-shell .admin-topbar nav a:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 3px;
 }
 .admin-shell .admin-account {
   display: flex;
